@@ -1,0 +1,26 @@
+:root {
+  --bg-void: #06080f;
+  --bg-panel: #0c101d;
+  --bg-panel-elevated: #12182b;
+  --bg-input: #080b14;
+
+  --neon-cyan: #00f3ff;
+  --neon-magenta: #ff0055;
+  --neon-green: #39ff14;
+  --neon-yellow: #ffe600;
+  --neon-purple: #bd00ff;
+
+  --text-primary: #eef4ff;
+  --text-secondary: #8f9bb3;
+  --text-muted: #525f7a;
+
+  --border-subtle: rgba(0, 243, 255, 0.18);
+  --border-strong: rgba(0, 243, 255, 0.55);
+
+  --font-display: 'Orbitron', sans-serif;
+  --font-body: 'Rajdhani', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+}
