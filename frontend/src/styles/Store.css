@@ -114,6 +114,84 @@
   color: var(--text-secondary);
 }
 
+.print-scale-control {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.print-scale-control input {
+  flex: 1;
+  accent-color: var(--neon-cyan);
+  cursor: pointer;
+}
+
+.image-input {
+  display: none;
+}
+
+.image-import-btn {
+  width: 100%;
+  min-height: 68px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel-elevated);
+  color: var(--neon-cyan);
+  font-family: var(--font-mono);
+  cursor: pointer;
+}
+
+.imported-image-row {
+  min-height: 68px;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel-elevated);
+  padding: 0.5rem;
+}
+
+.imported-image-row img {
+  width: 58px;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.imported-image-row div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.78rem;
+}
+
+.imported-image-row div strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.imported-image-row div span {
+  color: var(--text-secondary);
+  font-size: 0.68rem;
+}
+
+.remove-image-btn {
+  border: 1px solid rgba(255, 0, 85, 0.45);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--neon-magenta);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  padding: 0.45rem;
+  cursor: pointer;
+}
 .neon-dual-dot {
   display: flex;
   gap: 4px;

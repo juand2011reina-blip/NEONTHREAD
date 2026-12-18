@@ -1,28 +1,40 @@
 from datetime import datetime, timezone
-import random
+import uuid
 from typing import List
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from ..database import db
-from ..schemas import Order, OrderCreate, OrderItemDetail
+from ..schemas import Order, OrderCreate, OrderItemDetail, SizeKey, UserPublic
+from ..security import get_current_user
 
 router = APIRouter(prefix="/api/orders", tags=["Pedidos & Checkout"])
 
 
 @router.get("", response_model=List[Order])
-def get_orders() -> List[Order]:
-    return db.orders
+def get_orders(user: UserPublic = Depends(get_current_user)) -> List[Order]:
+    if user.role == "ADMIN":
+        return db.orders
+    return [order for order in db.orders if order.customer_email.lower() == user.email.lower()]
 
 
 @router.post("", response_model=Order, status_code=status.HTTP_201_CREATED)
-def create_order(payload: OrderCreate) -> Order:
+def create_order(
+    payload: OrderCreate,
+    user: UserPublic = Depends(get_current_user),
+) -> Order:
     if not payload.items:
         raise HTTPException(status_code=400, detail="El carrito está vacío.")
+    if payload.customer_email.lower().strip() != user.email.lower():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="El pedido debe usar el correo de la cuenta autenticada.",
+        )
 
     product_map = {p.id: p for p in db.products}
     design_map = {d.id: d for d in db.designs}
     color_map = {c.id: c for c in db.base_colors}
+    requested_stock: dict[tuple[str, SizeKey], int] = {}
 
-    # 1. Validar existencia y stock disponible antes de descontar
+    # 1. Validar existencia y agregar cantidades repetidas por producto/talla
     for item in payload.items:
         product = product_map.get(item.product_id)
         if not product:
@@ -32,11 +44,16 @@ def create_order(payload: OrderCreate) -> Order:
         if item.base_color_id not in color_map:
             raise HTTPException(status_code=404, detail=f"Color {item.base_color_id} no encontrado.")
 
-        available = product.stock.get(item.size, 0)
-        if available < item.quantity:
+        stock_key = (item.product_id, item.size)
+        requested_stock[stock_key] = requested_stock.get(stock_key, 0) + item.quantity
+
+    for (product_id, size), quantity in requested_stock.items():
+        product = product_map[product_id]
+        available = product.stock.get(size, 0)
+        if available < quantity:
             raise HTTPException(
                 status_code=409,
-                detail=f"Stock insuficiente para {product.name} talla {item.size} (disponible: {available}).",
+                detail=f"Stock insuficiente para {product.name} talla {size} (disponible: {available}).",
             )
 
     # 2. Descontar stock y construir detalle de orden
@@ -61,6 +78,7 @@ def create_order(payload: OrderCreate) -> Order:
                 base_color_id=color.id,
                 base_color_name=color.name,
                 size=item.size,
+                print_scale=item.print_scale,
                 quantity=item.quantity,
                 unit_price=product.price,
                 subtotal=subtotal,
@@ -68,7 +86,7 @@ def create_order(payload: OrderCreate) -> Order:
         )
 
     order = Order(
-        id=f"ORD-{random.randint(1000, 9999)}",
+        id=f"ORD-{uuid.uuid4().hex[:8].upper()}",
         customer_name=payload.customer_name,
         customer_email=payload.customer_email,
         shipping_address=payload.shipping_address,

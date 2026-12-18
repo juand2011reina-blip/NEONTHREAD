@@ -1,4 +1,4 @@
-from typing import Dict, List, Literal, Optional
+from typing import Dict, List, Literal
 from pydantic import BaseModel, Field
 
 
@@ -51,6 +51,7 @@ class OrderItemCreate(BaseModel):
     design_id: str
     base_color_id: str
     size: SizeKey
+    print_scale: int = Field(default=100, ge=50, le=150)
     quantity: int = Field(..., ge=1, le=10)
 
 
@@ -70,6 +71,7 @@ class OrderItemDetail(BaseModel):
     base_color_id: str
     base_color_name: str
     size: SizeKey
+    print_scale: int = 100
     quantity: int
     unit_price: float
     subtotal: float

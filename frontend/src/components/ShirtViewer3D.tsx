@@ -1,13 +1,35 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { BaseColorOption, Design3D } from '../types';
+import { BaseColorOption, Design3D, ImportedImage, Product, SizeKey } from '../types';
 
 interface ShirtViewer3DProps {
+  product: Product;
   baseColor: BaseColorOption;
   design: Design3D;
+  importedImage: ImportedImage | null;
+  size: SizeKey;
+  printScale: number;
 }
 
-function generateNeonTexture(design: Design3D): THREE.CanvasTexture {
+const SIZE_SCALE: Record<SizeKey, number> = {
+  S: 0.92,
+  M: 1,
+  L: 1.08,
+  XL: 1.16,
+};
+
+function getFitScale(fit: string): THREE.Vector3 {
+  const normalizedFit = fit.toLowerCase();
+  if (normalizedFit.includes('anatómico') || normalizedFit.includes('slim')) {
+    return new THREE.Vector3(0.88, 1.04, 0.96);
+  }
+  if (normalizedFit.includes('boxy') || normalizedFit.includes('estructur')) {
+    return new THREE.Vector3(1.08, 0.97, 1.04);
+  }
+  return new THREE.Vector3(1.14, 1.02, 1.03);
+}
+
+function generateNeonTexture(design: Design3D, printScale: number): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 1024;
@@ -19,6 +41,9 @@ function generateNeonTexture(design: Design3D): THREE.CanvasTexture {
   const cy = 490;
 
   ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(printScale / 100, printScale / 100);
+  ctx.translate(-cx, -cy);
   ctx.shadowColor = design.primary_neon;
   ctx.shadowBlur = 32;
   ctx.strokeStyle = design.primary_neon;
@@ -132,10 +157,19 @@ function generateNeonTexture(design: Design3D): THREE.CanvasTexture {
   return texture;
 }
 
-export const ShirtViewer3D: React.FC<ShirtViewer3DProps> = ({ baseColor, design }) => {
+export const ShirtViewer3D: React.FC<ShirtViewer3DProps> = ({
+  product,
+  baseColor,
+  design,
+  importedImage,
+  size,
+  printScale,
+}) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const shirtMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
   const decalMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const shirtGroupRef = useRef<THREE.Group | null>(null);
+  const decalMeshRef = useRef<THREE.Mesh | null>(null);
   const pivotRef = useRef<THREE.Group | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
 
@@ -187,6 +221,10 @@ export const ShirtViewer3D: React.FC<ShirtViewer3DProps> = ({ baseColor, design 
     pivotRef.current = pivot;
     scene.add(pivot);
 
+    const shirtGroup = new THREE.Group();
+    shirtGroupRef.current = shirtGroup;
+    pivot.add(shirtGroup);
+
     // Material tela de camiseta
     const shirtMaterial = new THREE.MeshStandardMaterial({
       color: new THREE.Color(baseColor.hex),
@@ -200,33 +238,33 @@ export const ShirtViewer3D: React.FC<ShirtViewer3DProps> = ({ baseColor, design 
     torsoGeo.scale(1.12, 1, 0.64);
     const torsoMesh = new THREE.Mesh(torsoGeo, shirtMaterial);
     torsoMesh.position.y = 0.12;
-    pivot.add(torsoMesh);
+    shirtGroup.add(torsoMesh);
 
     // Hombros / Canesú superior
     const shoulderGeo = new THREE.CylinderGeometry(0.45, 0.77, 0.34, 40);
     shoulderGeo.scale(1.14, 1, 0.64);
     const shoulderMesh = new THREE.Mesh(shoulderGeo, shirtMaterial);
     shoulderMesh.position.y = 1.18;
-    pivot.add(shoulderMesh);
+    shirtGroup.add(shoulderMesh);
 
     // Cuello ribeteado
     const collarGeo = new THREE.TorusGeometry(0.32, 0.048, 16, 40);
     collarGeo.rotateX(Math.PI / 2.25);
     const collarMesh = new THREE.Mesh(collarGeo, shirtMaterial);
     collarMesh.position.set(0, 1.32, 0.03);
-    pivot.add(collarMesh);
+    shirtGroup.add(collarMesh);
 
     // Mangas izquierda y derecha
     const sleeveGeo = new THREE.CylinderGeometry(0.24, 0.28, 0.76, 28);
     const leftSleeve = new THREE.Mesh(sleeveGeo, shirtMaterial);
     leftSleeve.position.set(-0.98, 0.86, 0);
     leftSleeve.rotation.z = 0.58;
-    pivot.add(leftSleeve);
+    shirtGroup.add(leftSleeve);
 
     const rightSleeve = new THREE.Mesh(sleeveGeo, shirtMaterial);
     rightSleeve.position.set(0.98, 0.86, 0);
     rightSleeve.rotation.z = -0.58;
-    pivot.add(rightSleeve);
+    shirtGroup.add(rightSleeve);
 
     // Panel curvado frontal para el estampado neón emisivo
     const decalGeo = new THREE.CylinderGeometry(
@@ -241,7 +279,7 @@ export const ShirtViewer3D: React.FC<ShirtViewer3DProps> = ({ baseColor, design 
     );
     decalGeo.scale(1.12, 1, 0.65);
 
-    const initialTex = generateNeonTexture(design);
+    const initialTex = generateNeonTexture(design, printScale);
     const decalMaterial = new THREE.MeshStandardMaterial({
       map: initialTex,
       emissiveMap: initialTex,
@@ -255,6 +293,7 @@ export const ShirtViewer3D: React.FC<ShirtViewer3DProps> = ({ baseColor, design 
 
     const decalMesh = new THREE.Mesh(decalGeo, decalMaterial);
     decalMesh.position.set(0, 0.16, 0.006);
+    decalMeshRef.current = decalMesh;
     pivot.add(decalMesh);
 
     // Plataforma holográfica giratoria en la base
@@ -366,6 +405,21 @@ export const ShirtViewer3D: React.FC<ShirtViewer3DProps> = ({ baseColor, design 
     };
   }, []);
 
+  useEffect(() => {
+    const fitScale = getFitScale(product.fit);
+    const sizeScale = SIZE_SCALE[size];
+    shirtGroupRef.current?.scale.set(
+      fitScale.x * sizeScale,
+      fitScale.y * sizeScale,
+      fitScale.z * sizeScale
+    );
+    decalMeshRef.current?.scale.set(
+      fitScale.x * sizeScale,
+      fitScale.y * sizeScale,
+      fitScale.z * sizeScale
+    );
+  }, [product, size]);
+
   // Actualizar color base de la camiseta en tiempo real
   useEffect(() => {
     if (shirtMatRef.current) {
@@ -377,7 +431,44 @@ export const ShirtViewer3D: React.FC<ShirtViewer3DProps> = ({ baseColor, design 
   useEffect(() => {
     if (decalMatRef.current) {
       const oldTex = decalMatRef.current.map;
-      const nextTex = generateNeonTexture(design);
+      let cancelled = false;
+      let loadedTex: THREE.CanvasTexture | null = null;
+
+      if (importedImage) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1024;
+        canvas.height = 1024;
+        const ctx = canvas.getContext('2d');
+        const image = new Image();
+
+        image.onload = () => {
+          if (!ctx || cancelled) return;
+          ctx.clearRect(0, 0, 1024, 1024);
+          const maxSize = 620 * (printScale / 100);
+          const scale = Math.min(maxSize / image.naturalWidth, maxSize / image.naturalHeight);
+          const width = image.naturalWidth * scale;
+          const height = image.naturalHeight * scale;
+          ctx.drawImage(image, (1024 - width) / 2, (1024 - height) / 2, width, height);
+          loadedTex = new THREE.CanvasTexture(canvas);
+          loadedTex.colorSpace = THREE.SRGBColorSpace;
+          loadedTex.needsUpdate = true;
+          decalMatRef.current!.map = loadedTex;
+          decalMatRef.current!.emissiveMap = loadedTex;
+          decalMatRef.current!.emissiveIntensity = uvMode
+            ? design.glow_intensity * 1.85
+            : design.glow_intensity;
+          decalMatRef.current!.needsUpdate = true;
+          if (oldTex) oldTex.dispose();
+        };
+        image.src = importedImage.dataUrl;
+
+        return () => {
+          cancelled = true;
+          if (loadedTex) loadedTex.dispose();
+        };
+      }
+
+      const nextTex = generateNeonTexture(design, printScale);
       decalMatRef.current.map = nextTex;
       decalMatRef.current.emissiveMap = nextTex;
       decalMatRef.current.emissiveIntensity = uvMode
@@ -386,7 +477,7 @@ export const ShirtViewer3D: React.FC<ShirtViewer3DProps> = ({ baseColor, design 
       decalMatRef.current.needsUpdate = true;
       if (oldTex) oldTex.dispose();
     }
-  }, [design, uvMode]);
+  }, [design, uvMode, importedImage, printScale]);
 
   const setCameraPreset = (rotY: number, zoomZ: number) => {
     if (pivotRef.current) {
@@ -400,6 +491,9 @@ export const ShirtViewer3D: React.FC<ShirtViewer3DProps> = ({ baseColor, design 
   return (
     <div className="viewer-card">
       <div className="viewer-hud-top">
+        <div className="telemetry-pill">
+          {product.name} · TALLA {size}
+        </div>
         <div className="telemetry-pill">
           WEBGL_ENGINE // <span className="fps-ok">{fps} FPS</span> · BOOT {bootMs}ms
         </div>

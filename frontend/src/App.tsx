@@ -1,17 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { toast } from 'react-toastify';
 import { api } from './api';
 import { AdminPanel } from './components/AdminPanel';
-import { AuthModal } from './components/AuthModal';
+import { AuthPage } from './components/AuthPage';
 import { CartDrawer } from './components/CartDrawer';
 import { CheckoutModal } from './components/CheckoutModal';
 import { Configurator } from './components/Configurator';
+import { Dashboard } from './components/Dashboard';
+import { DesignGallery } from './components/DesignGallery';
 import { Header } from './components/Header';
+import { OrderHistory } from './components/OrderHistory';
 import { ShirtViewer3D } from './components/ShirtViewer3D';
 import {
   AuthResponse,
   BaseColorOption,
   CartItem,
   Design3D,
+  ImportedImage,
   Order,
   Product,
   SizeKey,
@@ -19,7 +24,9 @@ import {
 } from './types';
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'studio' | 'admin'>('studio');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'studio' | 'designs' | 'orders' | 'admin'>(
+    'dashboard'
+  );
 
   const [products, setProducts] = useState<Product[]>([]);
   const [colors, setColors] = useState<BaseColorOption[]>([]);
@@ -30,29 +37,29 @@ export const App: React.FC = () => {
   const [selectedColor, setSelectedColor] = useState<BaseColorOption | null>(null);
   const [selectedDesign, setSelectedDesign] = useState<Design3D | null>(null);
   const [selectedSize, setSelectedSize] = useState<SizeKey>('M');
+  const [printScale, setPrintScale] = useState(100);
+  const [importedImage, setImportedImage] = useState<ImportedImage | null>(null);
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
 
   const [user, setUser] = useState<UserPublic | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem('neonthread-token'));
+  const [authReady, setAuthReady] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3400);
+  const showToast = (msg: string, type: 'success' | 'error' | 'info' = 'info') => {
+    toast[type](msg);
   };
 
-  const loadCatalogAndOrders = useCallback(async () => {
+  const loadCatalogAndOrders = useCallback(async (accessToken: string) => {
     try {
       const [prods, cols, dsns, ords] = await Promise.all([
         api.getProducts(),
         api.getColors(),
         api.getDesigns(),
-        api.getOrders(),
+        api.getOrders(accessToken),
       ]);
       setProducts(prods);
       setColors(cols);
@@ -76,8 +83,38 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadCatalogAndOrders();
-  }, [loadCatalogAndOrders]);
+    let active = true;
+    if (!token) {
+      setAuthReady(true);
+      setUser(null);
+      return () => {
+        active = false;
+      };
+    }
+
+    api.getCurrentUser(token)
+      .then((currentUser) => {
+        if (active) setUser(currentUser);
+      })
+      .catch(() => {
+        localStorage.removeItem('neonthread-token');
+        if (active) {
+          setToken(null);
+          setUser(null);
+        }
+      })
+      .finally(() => {
+        if (active) setAuthReady(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  useEffect(() => {
+    if (user && token) loadCatalogAndOrders(token);
+  }, [user, token, loadCatalogAndOrders]);
 
   // Asegurar que la talla seleccionada tenga stock al cambiar de modelo
   useEffect(() => {
@@ -95,12 +132,12 @@ export const App: React.FC = () => {
     const stockAvail = selectedProduct.stock[selectedSize] ?? 0;
     if (stockAvail <= 0) return;
 
-    const uid = `${selectedProduct.id}-${selectedDesign.id}-${selectedColor.id}-${selectedSize}`;
+    const uid = `${selectedProduct.id}-${selectedDesign.id}-${selectedColor.id}-${selectedSize}-${printScale}-${importedImage?.name || 'no-image'}`;
     setCart((prev) => {
       const existing = prev.find((i) => i.uid === uid);
       if (existing) {
         if (existing.quantity + 1 > stockAvail) {
-          showToast(`Límite de stock alcanzado (${stockAvail} unidades)`);
+          showToast(`Límite de stock alcanzado (${stockAvail} unidades)`, 'error');
           return prev;
         }
         return prev.map((i) => (i.uid === uid ? { ...i, quantity: i.quantity + 1 } : i));
@@ -113,11 +150,13 @@ export const App: React.FC = () => {
           design: selectedDesign,
           baseColor: selectedColor,
           size: selectedSize,
+          printScale,
           quantity: 1,
+          importedImage,
         },
       ];
     });
-    showToast(`Añadido: ${selectedProduct.name} [${selectedDesign.code}] (${selectedSize})`);
+    showToast(`Añadido: ${selectedProduct.name} [${selectedDesign.code}] (${selectedSize})`, 'success');
   };
 
   const handleRemoveCartItem = (uid: string) => {
@@ -127,21 +166,37 @@ export const App: React.FC = () => {
   const handleAuthenticated = (auth: AuthResponse) => {
     setUser(auth.user);
     setToken(auth.access_token);
-    showToast(`Sesión iniciada como ${auth.user.name} [${auth.user.role}]`);
+    localStorage.setItem('neonthread-token', auth.access_token);
+    setActiveTab('dashboard');
+    showToast(`Sesión iniciada como ${auth.user.name} [${auth.user.role}]`, 'success');
   };
 
   const handleLogout = () => {
+    localStorage.removeItem('neonthread-token');
     setUser(null);
     setToken(null);
+    setCart([]);
     showToast('Sesión cerrada');
   };
 
   const handleOrderSuccess = async () => {
     setCart([]);
-    await loadCatalogAndOrders();
+    if (token) await loadCatalogAndOrders(token);
   };
 
   const totalItems = cart.reduce((sum, i) => sum + i.quantity, 0);
+
+  if (!authReady) {
+    return (
+      <main className="auth-page">
+        <p className="auth-eyebrow">VERIFICANDO SESIÓN...</p>
+      </main>
+    );
+  }
+
+  if (!user || !token) {
+    return <AuthPage onAuthenticated={handleAuthenticated} />;
+  }
 
   return (
     <div>
@@ -151,7 +206,6 @@ export const App: React.FC = () => {
         cartCount={totalItems}
         onOpenCart={() => setIsCartOpen(true)}
         user={user}
-        onOpenAuth={() => setIsAuthOpen(true)}
         onLogout={handleLogout}
       />
 
@@ -171,10 +225,34 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {activeTab === 'studio' ? (
+      {activeTab === 'dashboard' ? (
+        <Dashboard
+          user={user}
+          designCount={designs.length}
+          orders={orders}
+          onNavigate={setActiveTab}
+        />
+      ) : activeTab === 'designs' ? (
+        <DesignGallery
+          designs={designs}
+          onUseDesign={(design) => {
+            setSelectedDesign(design);
+            setActiveTab('studio');
+          }}
+        />
+      ) : activeTab === 'orders' ? (
+        <OrderHistory orders={orders} />
+      ) : activeTab === 'studio' ? (
         selectedProduct && selectedColor && selectedDesign ? (
           <main className="studio-workspace">
-            <ShirtViewer3D baseColor={selectedColor} design={selectedDesign} />
+            <ShirtViewer3D
+              product={selectedProduct}
+              baseColor={selectedColor}
+              design={selectedDesign}
+              importedImage={importedImage}
+              size={selectedSize}
+              printScale={printScale}
+            />
 
             <Configurator
               products={products}
@@ -186,8 +264,19 @@ export const App: React.FC = () => {
               designs={designs}
               selectedDesign={selectedDesign}
               onSelectDesign={setSelectedDesign}
+              importedImage={importedImage}
+              onImportImage={(image) => {
+                setImportedImage(image);
+                showToast(
+                  image ? `Imagen importada: ${image.name}` : 'Imagen importada eliminada',
+                  'success'
+                );
+              }}
+              onImageError={(message) => showToast(message, 'error')}
               selectedSize={selectedSize}
               onSelectSize={setSelectedSize}
+              printScale={printScale}
+              onPrintScaleChange={setPrintScale}
               onAddToCart={handleAddToCart}
             />
           </main>
@@ -202,8 +291,8 @@ export const App: React.FC = () => {
           orders={orders}
           user={user}
           token={token}
-          onOpenAuth={() => setIsAuthOpen(true)}
-          onRefreshData={loadCatalogAndOrders}
+          onOpenAuth={handleLogout}
+          onRefreshData={() => loadCatalogAndOrders(token)}
           onNotify={showToast}
         />
       )}
@@ -224,16 +313,10 @@ export const App: React.FC = () => {
         onClose={() => setIsCheckoutOpen(false)}
         items={cart}
         user={user}
+        token={token}
         onOrderSuccess={handleOrderSuccess}
       />
 
-      <AuthModal
-        isOpen={isAuthOpen}
-        onClose={() => setIsAuthOpen(false)}
-        onAuthenticated={handleAuthenticated}
-      />
-
-      {toast && <div className="toast-banner">{toast}</div>}
     </div>
   );
 };

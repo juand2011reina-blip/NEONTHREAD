@@ -2,12 +2,11 @@ import React from 'react';
 import { UserPublic } from '../types';
 
 interface HeaderProps {
-  activeTab: 'studio' | 'admin';
-  onSelectTab: (tab: 'studio' | 'admin') => void;
+  activeTab: 'dashboard' | 'studio' | 'designs' | 'orders' | 'admin';
+  onSelectTab: (tab: HeaderProps['activeTab']) => void;
   cartCount: number;
   onOpenCart: () => void;
   user: UserPublic | null;
-  onOpenAuth: () => void;
   onLogout: () => void;
 }
 
@@ -17,7 +16,6 @@ export const Header: React.FC<HeaderProps> = ({
   cartCount,
   onOpenCart,
   user,
-  onOpenAuth,
   onLogout,
 }) => {
   return (
@@ -31,17 +29,37 @@ export const Header: React.FC<HeaderProps> = ({
 
       <nav className="hud-nav">
         <button
+          className={`nav-btn ${activeTab === 'dashboard' ? 'active' : ''}`}
+          onClick={() => onSelectTab('dashboard')}
+        >
+          [00] INICIO
+        </button>
+        <button
           className={`nav-btn ${activeTab === 'studio' ? 'active' : ''}`}
           onClick={() => onSelectTab('studio')}
         >
           [01] ESTUDIO_3D
         </button>
         <button
-          className={`nav-btn ${activeTab === 'admin' ? 'active' : ''}`}
-          onClick={() => onSelectTab('admin')}
+          className={`nav-btn ${activeTab === 'designs' ? 'active' : ''}`}
+          onClick={() => onSelectTab('designs')}
         >
-          [02] ADMIN_INVENTARIO
+          [02] DISEÑOS
         </button>
+        <button
+          className={`nav-btn ${activeTab === 'orders' ? 'active' : ''}`}
+          onClick={() => onSelectTab('orders')}
+        >
+          [03] PEDIDOS
+        </button>
+        {user?.role === 'ADMIN' && (
+          <button
+            className={`nav-btn ${activeTab === 'admin' ? 'active' : ''}`}
+            onClick={() => onSelectTab('admin')}
+          >
+            [04] ADMIN
+          </button>
+        )}
       </nav>
 
       <div className="hud-actions">
@@ -54,11 +72,7 @@ export const Header: React.FC<HeaderProps> = ({
               SALIR
             </button>
           </>
-        ) : (
-          <button className="nav-btn" onClick={onOpenAuth}>
-            JWT_LOGIN
-          </button>
-        )}
+        ) : null}
 
         <button className="cart-trigger" onClick={onOpenCart}>
           CARRITO

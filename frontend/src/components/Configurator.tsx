@@ -1,5 +1,5 @@
 import React from 'react';
-import { BaseColorOption, Design3D, Product, SizeKey } from '../types';
+import { BaseColorOption, Design3D, ImportedImage, Product, SizeKey } from '../types';
 
 interface ConfiguratorProps {
   products: Product[];
@@ -13,9 +13,15 @@ interface ConfiguratorProps {
   designs: Design3D[];
   selectedDesign: Design3D;
   onSelectDesign: (d: Design3D) => void;
+  importedImage: ImportedImage | null;
+  onImportImage: (image: ImportedImage | null) => void;
+  onImageError: (message: string) => void;
 
   selectedSize: SizeKey;
   onSelectSize: (s: SizeKey) => void;
+
+  printScale: number;
+  onPrintScaleChange: (scale: number) => void;
 
   onAddToCart: () => void;
 }
@@ -32,11 +38,42 @@ export const Configurator: React.FC<ConfiguratorProps> = ({
   designs,
   selectedDesign,
   onSelectDesign,
+  importedImage,
+  onImportImage,
+  onImageError,
   selectedSize,
   onSelectSize,
+  printScale,
+  onPrintScaleChange,
   onAddToCart,
 }) => {
   const currentStock = selectedProduct.stock[selectedSize] ?? 0;
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const handleImageImport = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      onImageError('Formato no válido. Usa PNG, JPG o WEBP.');
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      onImageError('La imagen supera el límite de 10 MB.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onImportImage({ name: file.name, dataUrl: reader.result });
+      }
+    };
+    reader.onerror = () => onImageError('No se pudo leer la imagen seleccionada.');
+    reader.readAsDataURL(file);
+  };
 
   return (
     <section className="configurator-panel">
@@ -96,7 +133,58 @@ export const Configurator: React.FC<ConfiguratorProps> = ({
       </div>
 
       <div>
-        <span className="section-label">04 // TALLA E INVENTARIO EN TIEMPO REAL</span>
+        <label className="section-label" htmlFor="print-scale">
+          04 // TAMAÑO DEL ESTAMPADO · {printScale}%
+        </label>
+        <div className="print-scale-control">
+          <span>50%</span>
+          <input
+            id="print-scale"
+            type="range"
+            min={50}
+            max={150}
+            step={5}
+            value={printScale}
+            onChange={(event) => onPrintScaleChange(Number(event.target.value))}
+            aria-label="Tamaño del estampado"
+          />
+          <span>150%</span>
+        </div>
+      </div>
+
+      <div>
+        <span className="section-label">05 // IMAGEN IMPORTADA (OPCIONAL)</span>
+        <input
+          ref={fileInputRef}
+          className="image-input"
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          onChange={handleImageImport}
+        />
+        {importedImage ? (
+          <div className="imported-image-row">
+            <img src={importedImage.dataUrl} alt="Vista previa del diseño importado" />
+            <div>
+              <strong>{importedImage.name}</strong>
+              <span>Se aplica sobre el gráfico frontal.</span>
+            </div>
+            <button type="button" className="remove-image-btn" onClick={() => onImportImage(null)}>
+              QUITAR
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="image-import-btn"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            + IMPORTAR PNG, JPG O WEBP
+          </button>
+        )}
+      </div>
+
+      <div>
+        <span className="section-label">06 // TALLA E INVENTARIO EN TIEMPO REAL</span>
         <div className="sizes-row">
           {ALL_SIZES.map((sz) => {
             const qty = selectedProduct.stock[sz] ?? 0;

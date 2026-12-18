@@ -16,6 +16,11 @@ export interface BaseColorOption {
   hex: string;
 }
 
+export interface ImportedImage {
+  name: string;
+  dataUrl: string;
+}
+
 export interface Design3D {
   id: string;
   code: string;
@@ -42,7 +47,9 @@ export interface CartItem {
   design: Design3D;
   baseColor: BaseColorOption;
   size: SizeKey;
+  printScale: number;
   quantity: number;
+  importedImage?: ImportedImage | null;
 }
 
 export interface UserPublic {
@@ -66,6 +73,7 @@ export interface OrderItemDetail {
   base_color_id: string;
   base_color_name: string;
   size: SizeKey;
+  print_scale: number;
   quantity: number;
   unit_price: number;
   subtotal: number;

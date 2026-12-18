@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Design3D, Order, OrderStatus, PatternType, Product, SizeKey, UserPublic } from '../types';
 
@@ -9,7 +9,7 @@ interface AdminPanelProps {
   token: string | null;
   onOpenAuth: () => void;
   onRefreshData: () => Promise<void>;
-  onNotify: (msg: string) => void;
+  onNotify: (msg: string, type?: 'success' | 'error') => void;
 }
 
 const SIZES: SizeKey[] = ['S', 'M', 'L', 'XL'];
@@ -36,6 +36,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [patternType, setPatternType] = useState<PatternType>('cyber_skull');
   const [primaryNeon, setPrimaryNeon] = useState('#00F3FF');
   const [secondaryNeon, setSecondaryNeon] = useState('#FF0055');
+
+  useEffect(() => {
+    setDraftStocks((prev) => {
+      const next: Record<string, Record<SizeKey, number>> = {};
+      products.forEach((product) => {
+        next[product.id] = prev[product.id] ? { ...prev[product.id] } : { ...product.stock };
+      });
+      return next;
+    });
+  }, [products]);
 
   if (!user || user.role !== 'ADMIN' || !token) {
     return (
@@ -74,9 +84,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     try {
       await api.updateStock(product.id, updated, token);
       await onRefreshData();
-      onNotify(`Stock actualizado en FastAPI para ${product.name}`);
+      onNotify(`Stock actualizado en FastAPI para ${product.name}`, 'success');
     } catch (err: unknown) {
-      onNotify(err instanceof Error ? err.message : 'Error al actualizar stock');
+      onNotify(err instanceof Error ? err.message : 'Error al actualizar stock', 'error');
     }
   };
 
@@ -97,9 +107,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       );
       setName('');
       await onRefreshData();
-      onNotify(`Nuevo estampado neón "${name}" publicado en catálogo 3D`);
+      onNotify(`Nuevo estampado neón "${name}" publicado en catálogo 3D`, 'success');
     } catch (err: unknown) {
-      onNotify(err instanceof Error ? err.message : 'Error al crear diseño');
+      onNotify(err instanceof Error ? err.message : 'Error al crear diseño', 'error');
     }
   };
 
@@ -107,9 +117,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     try {
       await api.updateOrderStatus(orderId, status, token);
       await onRefreshData();
-      onNotify(`Orden ${orderId} actualizada a ${status}`);
+      onNotify(`Orden ${orderId} actualizada a ${status}`, 'success');
     } catch (err: unknown) {
-      onNotify(err instanceof Error ? err.message : 'Error actualizando orden');
+      onNotify(err instanceof Error ? err.message : 'Error actualizando orden', 'error');
     }
   };
 

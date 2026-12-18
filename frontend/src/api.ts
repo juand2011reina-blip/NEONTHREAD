@@ -8,17 +8,19 @@ import {
   Product,
   RoleType,
   SizeKey,
+  UserPublic,
 } from './types';
 
 const API_BASE = '/api';
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const { headers, ...rest } = options;
   const res = await fetch(`${API_BASE}${path}`, {
+    ...rest,
     headers: {
       'Content-Type': 'application/json',
-      ...(options.headers || {}),
+      ...headers,
     },
-    ...options,
   });
 
   if (!res.ok) {
@@ -38,7 +40,10 @@ export const api = {
   getProducts: () => request<Product[]>('/products'),
   getDesigns: () => request<Design3D[]>('/designs'),
   getColors: () => request<BaseColorOption[]>('/colors'),
-  getOrders: () => request<Order[]>('/orders'),
+  getOrders: (token: string) =>
+    request<Order[]>('/orders', { headers: { Authorization: `Bearer ${token}` } }),
+  getCurrentUser: (token: string) =>
+    request<UserPublic>('/auth/me', { headers: { Authorization: `Bearer ${token}` } }),
 
   login: (email: string, password: string) =>
     request<AuthResponse>('/auth/login', {
@@ -62,11 +67,13 @@ export const api = {
       design_id: string;
       base_color_id: string;
       size: SizeKey;
+      print_scale: number;
       quantity: number;
     }>;
-  }) =>
+  }, token: string) =>
     request<Order>('/orders', {
       method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload),
     }),
 

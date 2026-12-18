@@ -48,7 +48,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <div>
                   <div style={{ fontWeight: 700 }}>{item.product.name}</div>
                   <div style={{ fontSize: '0.82rem', color: 'var(--neon-cyan)' }}>
-                    Estampado: {item.design.name}
+                    Estampado: {item.design.name} · Tamaño: {item.printScale}%
                   </div>
                   <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                     Base: {item.baseColor.name} · Talla: <strong>{item.size}</strong> · Cant:{' '}

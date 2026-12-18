@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api } from '../api';
 import { CartItem, Order, UserPublic } from '../types';
 
@@ -7,6 +7,7 @@ interface CheckoutModalProps {
   onClose: () => void;
   items: CartItem[];
   user: UserPublic | null;
+  token: string;
   onOrderSuccess: (order: Order) => void;
 }
 
@@ -15,6 +16,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   onClose,
   items,
   user,
+  token,
   onOrderSuccess,
 }) => {
   const [name, setName] = useState(user?.name || '');
@@ -23,6 +25,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+
+  useEffect(() => {
+    setName(user?.name || '');
+    setEmail(user?.email || '');
+  }, [user]);
 
   if (!isOpen) return null;
 
@@ -43,9 +50,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           design_id: i.design.id,
           base_color_id: i.baseColor.id,
           size: i.size,
+          print_scale: i.printScale,
           quantity: i.quantity,
         })),
-      });
+      }, token);
       setConfirmedOrder(order);
       onOrderSuccess(order);
     } catch (err: unknown) {
@@ -122,7 +130,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 type="email"
                 className="cyber-input"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                readOnly
                 placeholder="rider@neonthread.io"
               />
             </div>
