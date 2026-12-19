@@ -11,6 +11,7 @@ El proyecto incluye:
 - Notificaciones Toastify y animaciones cyber-futuristas con soporte para movimiento reducido.
 - Visualizador 3D con rotación, zoom y modo de luz UV.
 - Vista 3D reactiva al chasis textil y a la talla seleccionados.
+- Descarga de la geometría de la camiseta en formato STL binario.
 - Control para ajustar el estampado del 50 % al 150 %; el tamaño se conserva en el carrito y el pedido.
 - Carrito y un flujo de compra simulado.
 - Inicio de sesión y registro.
@@ -123,9 +124,10 @@ NEONTHREAD separa la interfaz visual del procesamiento de datos:
 4. Ajusta el tamaño del estampado con el control entre 50 % y 150 % (100 % por defecto). El valor se muestra en el carrito y queda guardado en el detalle del pedido.
 5. Opcionalmente, pulsa **Importar PNG, JPG o WEBP** para seleccionar una imagen local. Se admiten PNG, JPG/JPEG y WEBP de hasta 10 MB; la imagen se ajusta dentro del gráfico frontal del modelo y también responde al control de tamaño.
 6. Selecciona una talla con stock disponible; el modelo 3D ajusta su escala al instante. Usa el visor para girarlo; el zoom y el modo de luz UV están disponibles.
-7. Pulsa **Añadir configuración al carrito**, abre el carrito y selecciona **Proceder al checkout**.
-8. Introduce el nombre del receptor y la dirección de entrega. El correo se toma de la cuenta autenticada.
-9. Confirma el pago simulado. El backend genera un identificador como `ORD-XXXXXXXX`, marca el pedido como `PAGADO` y descuenta el stock.
+7. Pulsa **Descargar STL** en el visor para guardar la geometría de la camiseta con el corte y la talla seleccionados.
+8. Pulsa **Añadir configuración al carrito**, abre el carrito y selecciona **Proceder al checkout**.
+9. Introduce el nombre del receptor y la dirección de entrega. El correo se toma de la cuenta autenticada.
+10. Confirma el pago simulado. El backend genera un identificador como `ORD-XXXXXXXX`, marca el pedido como `PAGADO` y descuenta el stock.
 
 El formulario de pago no procesa tarjetas ni realiza cobros reales. Representa el proceso de checkout para que puedas probar el flujo completo sin servicios externos.
 
@@ -237,6 +239,12 @@ Por este motivo, no es necesario configurar una base de datos para ejecutar el p
 - Tamaño máximo: 10 MB.
 - Formatos admitidos: PNG, JPG/JPEG y WEBP.
 - La imagen se encaja centrada sobre el panel frontal; no requiere que sus dimensiones coincidan con la textura 1024 × 1024.
+
+### Descarga de modelos STL
+
+- **Descargar STL** exporta en formato STL binario la geometría de la camiseta mostrada en el estudio 3D.
+- La escala del modelo exportado refleja el corte y la talla seleccionados.
+- STL guarda geometría, no colores ni texturas: el estampado neón y las imágenes importadas no se incluyen en el archivo.
 
 ## Comandos útiles
 

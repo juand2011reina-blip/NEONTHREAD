@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { STLExporter } from 'three/examples/jsm/exporters/STLExporter.js';
 import { BaseColorOption, Design3D, ImportedImage, Product, SizeKey } from '../types';
 
 interface ShirtViewer3DProps {
@@ -9,6 +10,7 @@ interface ShirtViewer3DProps {
   importedImage: ImportedImage | null;
   size: SizeKey;
   printScale: number;
+  onNotify: (message: string, type: 'success' | 'error' | 'info') => void;
 }
 
 const SIZE_SCALE: Record<SizeKey, number> = {
@@ -164,6 +166,7 @@ export const ShirtViewer3D: React.FC<ShirtViewer3DProps> = ({
   importedImage,
   size,
   printScale,
+  onNotify,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const shirtMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
@@ -488,6 +491,39 @@ export const ShirtViewer3D: React.FC<ShirtViewer3DProps> = ({
     }
   };
 
+  const downloadStl = () => {
+    const shirtGroup = shirtGroupRef.current;
+    if (!shirtGroup) {
+      onNotify('El modelo 3D todavía no está listo para exportar.', 'error');
+      return;
+    }
+
+    try {
+      const exportGroup = shirtGroup.clone(true);
+      exportGroup.updateMatrixWorld(true);
+      const stlData = new STLExporter().parse(exportGroup, { binary: true });
+      const stlBuffer = new ArrayBuffer(stlData.byteLength);
+      new Uint8Array(stlBuffer).set(
+        new Uint8Array(stlData.buffer, stlData.byteOffset, stlData.byteLength)
+      );
+      const blob = new Blob([stlBuffer], { type: 'model/stl' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const safeProductName = product.name
+        .replace(/[^a-z0-9-_]+/gi, '-')
+        .replace(/^-|-$/g, '')
+        .toLowerCase() || 'camiseta';
+      link.href = url;
+      link.download = `${safeProductName}-talla-${size}.stl`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      onNotify('Modelo STL descargado correctamente.', 'success');
+    } catch (error) {
+      console.error('Error al exportar el modelo STL:', error);
+      onNotify('No se pudo exportar el modelo STL. Inténtalo de nuevo.', 'error');
+    }
+  };
+
   return (
     <div className="viewer-card">
       <div className="viewer-hud-top">
@@ -520,6 +556,9 @@ export const ShirtViewer3D: React.FC<ShirtViewer3DProps> = ({
           onClick={() => setUvMode((prev) => !prev)}
         >
           {uvMode ? '⚡ LUZ UV: ACTIVA' : '⚡ SIMULAR LUZ UV'}
+        </button>
+        <button className="preset-btn download-stl-btn" onClick={downloadStl}>
+          DESCARGAR STL
         </button>
       </div>
     </div>

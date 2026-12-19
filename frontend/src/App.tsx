@@ -252,6 +252,7 @@ export const App: React.FC = () => {
               importedImage={importedImage}
               size={selectedSize}
               printScale={printScale}
+              onNotify={showToast}
             />
 
             <Configurator
